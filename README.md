@@ -1,3 +1,62 @@
+<!-- honamweb: phần đầu này do honamweb thêm vào. README gốc của OpenCLI nằm ngay bên dưới đường kẻ, giữ nguyên. -->
+
+# honamweb
+
+**OpenCLI trên web.** honamweb là một bản triển khai web dựng trên toàn bộ mã nguồn
+[OpenCLI](https://github.com/jackwener/OpenCLI) của jackwener: chọn một website, chọn một lệnh,
+nhận về bảng dữ liệu ngay trong trình duyệt.
+
+Trang đang chạy: **https://honamweb.vercel.app**
+
+- **Chạy lệnh trên web.** Các lệnh chỉ đọc dữ liệu công khai (Hacker News, Wikipedia, arXiv,
+  Hugging Face, CoinGecko, npm…) chạy trực tiếp trên máy chủ bằng chính bộ máy và adapter của
+  OpenCLI. Ở bản OpenCLI 2.1.0 là 254 lệnh của 69 website.
+- **Danh mục đầy đủ.** Cả 171 website và 1.226 lệnh của OpenCLI đều tra cứu được: tham số, cột trả
+  về, ví dụ, mã nguồn adapter. Lệnh nào cần trình duyệt đã đăng nhập thì kèm cách chạy trên máy.
+- **Tài liệu đi kèm.** Bản tài liệu OpenCLI được build cùng và phục vụ tại `/docs`.
+
+## Kho mã này gồm gì
+
+| Đường dẫn | Nội dung |
+| --- | --- |
+| `web/` | Phần honamweb thêm vào: giao diện, API chạy lệnh, script build, test. Xem [`web/README.md`](web/README.md). |
+| `vercel.json` | Cấu hình build trên Vercel. |
+| Phần còn lại | Mã nguồn OpenCLI 2.1.0 (commit [`249b403`](https://github.com/jackwener/OpenCLI/commit/249b403e4ba5f3fd899fa94f8571237e4b9afcbf)), giữ nguyên lịch sử commit. |
+
+## Chạy thử trên máy
+
+Cần Node.js 22 trở lên.
+
+```bash
+npm ci --ignore-scripts                 # cài phụ thuộc của OpenCLI
+node web/scripts/build.mjs --skip-docs  # build OpenCLI + web vào .vercel/output
+node web/scripts/dev.mjs                # mở http://127.0.0.1:4173
+node --test "web/tests/*.test.mjs"      # chạy test của phần web
+```
+
+## Triển khai
+
+Project Vercel `honamweb` nối với nhánh `main` của kho này. Mỗi lần push, Vercel chạy
+`node web/scripts/build.mjs` (khai báo trong `vercel.json`) rồi phát hành bản mới. Không cần biến
+môi trường nào.
+
+## Khác gì so với OpenCLI gốc
+
+- Thêm thư mục `web/`, tệp `vercel.json` và phần đầu README này.
+- Thêm `.vercel/` vào `.gitignore`.
+- Các workflow CI và phát hành của OpenCLI chuyển sang `.github/upstream-workflows/` để GitHub
+  không chạy chúng ở kho này.
+- Mã nguồn OpenCLI (`src/`, `clis/`, `extension/`, `app/`, `docs/`…) không bị sửa.
+
+## Giấy phép
+
+Apache-2.0, giống OpenCLI (xem [`LICENSE`](LICENSE)). honamweb là bản triển khai riêng, không phải
+sản phẩm chính thức của dự án OpenCLI.
+
+---
+
+<!-- Hết phần honamweb. Từ đây là README gốc của OpenCLI. -->
+
 # OpenCLI
 
 > **Convert any website into a CLI & run Browser Use on your logged-in Chrome.**

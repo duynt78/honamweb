@@ -1,0 +1,115 @@
+# honamweb: phần web
+
+Thư mục này là toàn bộ phần honamweb thêm vào kho mã OpenCLI. Không có tệp nào của OpenCLI bị sửa:
+phần web chỉ đọc `cli-manifest.json`, `dist/`, `clis/` và `docs/` do OpenCLI tạo ra.
+
+```
+web/
+├── site/            giao diện (HTML, CSS, ES module; không cần bundler)
+├── server/          API /api/run chạy trên Vercel Functions
+│   ├── handler.mjs    nhận yêu cầu, gọi bộ máy OpenCLI, trả JSON
+│   ├── policy.mjs     lệnh nào được chạy trên máy chủ, giới hạn tham số
+│   └── net-guard.mjs  chặn yêu cầu tới mạng nội bộ (chống SSRF)
+├── scripts/
+│   ├── build.mjs        build tất cả vào .vercel/output
+│   ├── verify-bundle.mjs kiểm tra function sau khi đóng gói
+│   ├── dev.mjs          xem thử trên máy
+│   └── lib/             tạo danh mục, đóng gói function
+├── tests/           test (node:test), không cần mạng
+└── upstream.json    bản OpenCLI đang dùng
+```
+
+## Cách hoạt động
+
+**Danh mục.** Lúc build, `scripts/lib/catalog.mjs` đọc `cli-manifest.json` (1.226 lệnh), lấy nguyên
+văn nội dung `--help` từ `dist/src/help.js`, lấy tên hiển thị và ví dụ từ `docs/adapters/browser/*.md`,
+rồi ghi ra `data/index.json` và mỗi website một tệp `data/sites/<id>.json`. Ví dụ nào trong tài liệu
+không khớp với tham số thật của lệnh thì bị loại.
+
+**Chạy lệnh.** `GET /api/run?site=hackernews&cmd=top&a.limit=5`. Tham số của lệnh mang tiền tố `a.`.
+Handler nạp adapter trong `clis/`, gọi `executeCommand` của OpenCLI, trả về:
+
+```json
+{ "ok": true, "site": "hackernews", "command": "top", "columns": ["rank", "title"], "data": [], "count": 5, "elapsedMs": 812, "ranAt": "…" }
+```
+
+Lỗi trả về `{ "ok": false, "error": { "code", "message", "hint" } }` kèm mã HTTP tương ứng.
+`GET /api/run?health=1` báo phiên bản và số lệnh.
+
+**Giao diện.** Trang tĩnh. Dòng lệnh trong trình duyệt hiểu cùng cú pháp với `opencli`
+(`site/assets/cli.js`); các định dạng CSV, Markdown, YAML theo đúng cách OpenCLI in ra
+(`site/assets/format.js`, và `js-yaml` lấy từ phụ thuộc của OpenCLI).
+
+## Lệnh nào chạy trên máy chủ
+
+Quy tắc nằm trong `server/policy.mjs`, áp dụng ở cả lúc build (để gắn nhãn danh mục) lẫn lúc nhận
+yêu cầu:
+
+1. `strategy: public` và `browser: false`: chỉ gọi HTTP tới API công khai.
+2. `access: read`: không thay đổi dữ liệu ở đâu cả.
+3. Không thuộc các website cần khóa riêng hoặc tệp trên máy (`WEB_DENY_SITES`).
+
+Các lớp bảo vệ khác:
+
+- Function chỉ chứa adapter của những website chạy được trên web; adapter khác không có mặt trong gói.
+- Mọi kết nối ra ngoài đi qua `net-guard.mjs`: chỉ http/https, chỉ cổng 80 và 443, từ chối địa chỉ
+  loopback, mạng riêng, link-local (metadata của cloud), kể cả khi bị chuyển hướng tới đó.
+- Tham số bị giới hạn độ dài; `--limit` và các tham số tương tự có trần (mặc định 100).
+- Mỗi lệnh tối đa 25 giây, tối đa 500 dòng, giới hạn 40 lượt mỗi phút cho một địa chỉ IP.
+- Kết quả thành công được CDN của Vercel lưu đệm 60 giây.
+
+## Lệnh thường dùng
+
+```bash
+npm ci --ignore-scripts                   # ở thư mục gốc
+node web/scripts/build.mjs                # build đầy đủ (kèm tài liệu, khoảng 25 giây)
+node web/scripts/build.mjs --skip-docs    # bỏ qua tài liệu cho nhanh
+node web/scripts/build.mjs --skip-core    # dùng lại dist/ đã build
+node web/scripts/dev.mjs                  # xem thử với mạng thật
+node web/scripts/dev.mjs --mock           # xem thử với dữ liệu mẫu, không cần mạng
+node --test "web/tests/*.test.mjs"        # test (cần chạy npm run build trước)
+```
+
+Phần web không có phụ thuộc npm riêng; nó dùng những gì `npm ci` ở thư mục gốc cài.
+
+## Build trên Vercel
+
+`vercel.json` ở thư mục gốc đặt lệnh cài (`npm ci --ignore-scripts`) và lệnh build
+(`node web/scripts/build.mjs`). Script build ghi trực tiếp theo
+[Build Output API](https://vercel.com/docs/build-output-api) vào `.vercel/output`:
+
+- `static/`: giao diện, `data/`, `code/` (mã nguồn adapter dạng văn bản), `docs/` (tài liệu OpenCLI);
+- `functions/api/run.func/`: function, gồm `dist/src`, các adapter chạy được trên web, phụ thuộc
+  production và `web/server`;
+- `config.json`: header (CSP cho giao diện, `noindex` cho `/docs`) và trang 404.
+
+Bước cuối của build chép function ra một thư mục tạm và nạp thử toàn bộ adapter từ đó. Thiếu tệp nào
+thì build hỏng, thay vì để người dùng gặp lỗi.
+
+Nếu bước build tài liệu (VitePress) lỗi, build vẫn tiếp tục và giao diện trỏ sang tài liệu chính thức
+tại opencli.info.
+
+## Cập nhật theo OpenCLI gốc
+
+```bash
+git remote add upstream https://github.com/jackwener/OpenCLI.git   # một lần
+git fetch upstream
+git merge upstream/main
+```
+
+Sau khi merge:
+
+1. Nếu OpenCLI thêm workflow mới trong `.github/workflows/`, chuyển chúng sang
+   `.github/upstream-workflows/`.
+2. Sửa `commit`, `version`, `syncedAt` trong `web/upstream.json`.
+3. Chạy `npm ci --ignore-scripts && node web/scripts/build.mjs && node --test "web/tests/*.test.mjs"`.
+   Test sẽ báo nếu một website trong `WEB_DENY_SITES` đổi tên, hoặc một lệnh gợi ý ở trang chủ không
+   còn chạy được trên web.
+4. Xem các website "public" mới thêm có cần khóa API không; nếu có, thêm vào `WEB_DENY_SITES`.
+
+## Giấy phép và ghi công
+
+- OpenCLI: Apache-2.0, © jackwener và những người đóng góp. Phần web cũng theo Apache-2.0.
+- Phông chữ trong `site/assets/fonts/`: Xanh Mono (Yellow Type Foundry) và Be Vietnam Pro, giấy phép
+  SIL Open Font License 1.1 (kèm trong thư mục).
+- `js-yaml` (MIT) được chép từ `node_modules` vào `assets/vendor/` lúc build.

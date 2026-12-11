@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /api/
+Disallow: /code/
+Disallow: /docs/
+Disallow: /data/

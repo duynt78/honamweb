@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>honamweb – chạy lệnh OpenCLI trên web</title>
+<meta name="description" content="Chọn website, chọn lệnh, nhận bảng dữ liệu. __WEB_COMMANDS__ lệnh của __WEB_SITES__ website chạy ngay trên web, dựng trên toàn bộ mã nguồn OpenCLI.">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#edf1ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111526" media="(prefers-color-scheme: dark)">
+<meta property="og:title" content="honamweb – chạy lệnh OpenCLI trên web">
+<meta property="og:description" content="Chọn website, chọn lệnh, nhận bảng dữ liệu. Dựng trên toàn bộ mã nguồn OpenCLI.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preload" href="/assets/fonts/be-vietnam-pro-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/xanh-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/assets/theme.js?v=__BUILD__"></script>
+<link rel="stylesheet" href="/assets/app.css?v=__BUILD__">
+<script type="module" src="/assets/app.js?v=__BUILD__"></script>
+</head>
+<body>
+<a class="skip" href="#main">Bỏ qua phần đầu trang</a>
+<header class="top">
+  <a class="wordmark" href="#/">honamweb</a>
+  <nav class="nav" aria-label="Chính">
+    <a href="#/" data-nav="run">Chạy lệnh</a>
+    <a href="#/danh-muc" data-nav="catalog">Danh mục</a>
+    <a href="#/tren-may" data-nav="local">Chạy trên máy</a>
+    <a href="#/gioi-thieu" data-nav="about">Giới thiệu</a>
+  </nav>
+  <button type="button" class="linklike theme" id="theme-toggle">Nền tối</button>
+</header>
+<main id="main" tabindex="-1">
+  <div class="page prose">
+    <p class="boot">Đang tải danh mục lệnh…</p>
+    <noscript><p>honamweb cần JavaScript để chạy lệnh. Bật JavaScript rồi tải lại trang.</p></noscript>
+  </div>
+</main>
+<footer class="foot">
+  <p>honamweb chạy trên mã nguồn <a href="https://github.com/jackwener/OpenCLI" target="_blank" rel="noopener">OpenCLI</a>, giấy phép Apache-2.0. <a href="#/gioi-thieu">Giới thiệu</a></p>
+</footer>
+</body>
+</html>

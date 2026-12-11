@@ -31,3 +31,6 @@ app/.runtime-resources/
 app/.cache/
 app/target/
 app/src-tauri/target/
+
+# honamweb build output (Vercel Build Output API)
+.vercel/
