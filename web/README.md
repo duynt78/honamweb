@@ -1,8 +1,8 @@
 # honamweb: phần web
 
 Thư mục này là phần honamweb thêm vào kho mã OpenCLI. Phần web chỉ đọc `cli-manifest.json`, `dist/`,
-`clis/` và `docs/` do OpenCLI tạo ra. Ngoài thư mục này, honamweb sửa đúng một tệp của OpenCLI,
-`src/pipeline/template.ts` (xem [Chỗ sửa trong OpenCLI](#chỗ-sửa-trong-opencli)).
+`clis/` và `docs/` do OpenCLI tạo ra. Ngoài thư mục này, honamweb sửa năm tệp của OpenCLI:
+`src/pipeline/template.ts` và bốn adapter Binance (xem [Chỗ sửa trong OpenCLI](#chỗ-sửa-trong-opencli)).
 
 ```
 web/
@@ -97,6 +97,14 @@ hai giá trị này chỉ được sao chép khi biểu thức có nhắc tới 
 biểu thức giữ nguyên; bộ test `src/pipeline` của OpenCLI vẫn qua, và `tests/pipeline.test.mjs` giữ cho
 chỗ sửa không bị mất khi cập nhật theo bản gốc.
 
+`clis/binance/top.js`, `ticker.js`, `gainers.js`, `losers.js`: mỗi lệnh có hai bước `map`. Bước thứ hai
+của bản gốc đọc tên trường của Binance (`lastPrice`, `quoteVolume`…) trên các dòng mà bước thứ nhất đã
+đổi tên, nên mọi cột trừ rank và symbol đều trống. Nay bước thứ hai đọc đúng tên đã đổi. Riêng `gainers`
+và `losers`, khóa sắp xếp đổi thành số nguyên (phần nghìn của phần trăm, cộng 100%): bước `sort` của
+OpenCLI so sánh dạng chữ nên xếp 12,85 trên 12,9 và xếp số âm theo độ lớn, khiến `losers` đưa mức giảm
+nhỏ nhất lên đầu. `tests/binance.test.mjs` kiểm tra cả bốn lệnh. `binance top` vẫn xếp theo khối lượng
+tính bằng đồng định giá như bản gốc, nên các cặp định giá bằng IDR thường đứng đầu.
+
 ## Lệnh thường dùng
 
 ```bash
@@ -167,8 +175,8 @@ Sau khi merge:
    Test sẽ báo nếu một website trong `WEB_DENY_SITES` đổi tên, hoặc một lệnh gợi ý ở trang chủ không
    còn chạy được trên web.
 4. Xem các website "public" mới thêm có cần khóa API không; nếu có, thêm vào `WEB_DENY_SITES`.
-5. Nếu merge báo xung đột ở `src/pipeline/template.ts`, giữ lại chỗ sửa mô tả ở
-   [Chỗ sửa trong OpenCLI](#chỗ-sửa-trong-opencli), trừ khi bản gốc đã tự sửa việc này.
+5. Nếu merge báo xung đột ở `src/pipeline/template.ts` hoặc `clis/binance/`, giữ lại các chỗ sửa mô tả ở
+   [Chỗ sửa trong OpenCLI](#chỗ-sửa-trong-opencli), trừ khi bản gốc đã tự sửa việc đó.
 6. Sau khi triển khai, chạy `node web/scripts/probe-live.mjs` để xem website nào đổi trạng thái.
 
 ## Giấy phép và ghi công

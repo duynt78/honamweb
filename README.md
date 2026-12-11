@@ -53,11 +53,14 @@ Project Vercel `honamweb` build từ nhánh `main` của kho này bằng `node w
 - Thêm `.vercel/` vào `.gitignore`.
 - Các workflow CI và phát hành của OpenCLI chuyển sang `.github/upstream-workflows/` để GitHub
   không chạy chúng ở kho này.
-- Một chỗ sửa trong mã OpenCLI: `src/pipeline/template.ts` chỉ sao chép `data` và `root` vào sandbox
-  khi biểu thức có dùng tới chúng. Kết quả không đổi; các lệnh duyệt qua vài nghìn dòng (như
-  `binance top`) chạy trong vài giây thay vì hơn nửa phút, vừa giới hạn thời gian của máy chủ.
-  `web/tests/pipeline.test.mjs` kiểm tra chỗ sửa này.
-- Phần còn lại của OpenCLI (`clis/`, `extension/`, `app/`, `docs/`, các tệp khác trong `src/`) giữ nguyên.
+- Hai chỗ sửa trong mã OpenCLI, mỗi chỗ có ghi chú ngay trong tệp và có test trong `web/tests/`:
+  - `src/pipeline/template.ts` chỉ sao chép `data` và `root` vào sandbox khi biểu thức có dùng tới
+    chúng. Kết quả không đổi; các lệnh duyệt qua vài nghìn dòng (như `binance top`) chạy trong vài
+    giây thay vì hơn nửa phút, vừa giới hạn thời gian của máy chủ.
+  - `clis/binance/top.js`, `ticker.js`, `gainers.js`, `losers.js`: bản gốc trả về các dòng chỉ có
+    rank và symbol, và `losers` xếp mức giảm nhỏ nhất lên đầu. Nay các cột có đủ dữ liệu và thứ tự
+    đúng.
+- Phần còn lại của OpenCLI (`extension/`, `app/`, `docs/`, các adapter và tệp `src/` khác) giữ nguyên.
 
 ## Giấy phép
 
