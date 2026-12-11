@@ -31322,6 +31322,75 @@
     "sourceFile": "rfc/rfc.js"
   },
   {
+    "site": "rss",
+    "name": "find",
+    "description": "Find the RSS, Atom or JSON feeds a website offers",
+    "access": "read",
+    "strategy": "public",
+    "browser": false,
+    "args": [
+      {
+        "name": "url",
+        "type": "str",
+        "required": true,
+        "positional": true,
+        "help": "Website address, e.g. example.com (a page on the site works too)"
+      },
+      {
+        "name": "limit",
+        "type": "int",
+        "default": 5,
+        "required": false,
+        "help": "Max feeds to report (1-10)"
+      }
+    ],
+    "columns": [
+      "rank",
+      "title",
+      "type",
+      "items",
+      "updated",
+      "url"
+    ],
+    "type": "js",
+    "modulePath": "rss/find.js",
+    "sourceFile": "rss/find.js"
+  },
+  {
+    "site": "rss",
+    "name": "read",
+    "description": "Latest items of any RSS, Atom or JSON feed",
+    "access": "read",
+    "strategy": "public",
+    "browser": false,
+    "args": [
+      {
+        "name": "url",
+        "type": "str",
+        "required": true,
+        "positional": true,
+        "help": "Feed address, e.g. https://example.com/feed.xml (find one with `rss find <website>`)"
+      },
+      {
+        "name": "limit",
+        "type": "int",
+        "default": 20,
+        "required": false,
+        "help": "Max items (1-100)"
+      }
+    ],
+    "columns": [
+      "rank",
+      "title",
+      "date",
+      "summary",
+      "url"
+    ],
+    "type": "js",
+    "modulePath": "rss/read.js",
+    "sourceFile": "rss/read.js"
+  },
+  {
     "site": "rubygems",
     "name": "gem",
     "description": "Fetch a RubyGems.org gem's metadata (version, downloads, license, links)",
