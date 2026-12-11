@@ -73,8 +73,8 @@ test('applies defaults and choices from the adapter', async () => {
   assert.equal(bad.body.error.code, 'ARGUMENT');
 });
 
-test('refuses commands that need a browser, credentials or write access', async () => {
-  for (const [site, cmd] of [['twitter', 'trending'], ['spotify', 'status'], ['jira', 'search'], ['confluence', 'create']]) {
+test('refuses commands that need a browser, credentials or write access, or whose source turns servers away', async () => {
+  for (const [site, cmd] of [['twitter', 'trending'], ['spotify', 'status'], ['jira', 'search'], ['confluence', 'create'], ['dictionary', 'search']]) {
     const res = await call(handler, `/api/run?site=${site}&cmd=${cmd}`);
     assert.equal(res.status, 403, `${site} ${cmd}`);
     assert.equal(res.body.error.code, 'WEB_NOT_ALLOWED');

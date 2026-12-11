@@ -9,6 +9,7 @@
  *   - `strategy: public` and `browser: false`  → plain HTTP calls to public APIs
  *   - `access: read`                            → never changes anything
  *   - no local credentials, local files or local apps
+ *   - the source answers requests that come from a server at all
  *
  * Everything else stays in the catalog with an explanation and the command to
  * run locally. This module is shared by the build script (to label the catalog)
@@ -25,11 +26,22 @@ export const WEB_DENY_SITES = new Map([
   ['weread-official', 'credentials'], // WEREAD_API_KEY
   ['xiaoyuzhou', 'local'],            // credentials file in the home directory, writes transcripts
   ['yollomi', 'credentials'],         // API key file
+
+  // Sources that turn away requests from the deployment's servers. Found by running
+  // every web-runnable site against https://honamweb.vercel.app (Vercel, region iad1)
+  // on 2026-12-11; re-check with `node web/scripts/probe-live.mjs` and edit this list.
+  ['1point3acres', 'blocked'],        // HTTP 403 on every page
+  ['dictionary', 'blocked'],          // api.dictionaryapi.dev answers HTTP 403
+  ['dongchedi', 'blocked'],           // anti-bot page instead of the data
+  ['guazi', 'blocked'],               // anti-bot challenge
+  ['oeis', 'blocked'],                // HTTP 403
+  ['rest-countries', 'blocked'],      // restcountries.com returns nothing for any query
+  ['sinablog', 'blocked'],            // search comes back empty for every query
 ]);
 
 /**
  * @typedef {{site:string,name:string,strategy?:string,browser?:boolean,access?:string,args?:Array<Record<string,unknown>>}} ManifestEntry
- * @typedef {'browser'|'write'|'local'|'credentials'} BlockReason
+ * @typedef {'browser'|'write'|'local'|'credentials'|'blocked'} BlockReason
  */
 
 /**

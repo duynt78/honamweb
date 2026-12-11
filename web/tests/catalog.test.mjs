@@ -4,6 +4,7 @@ import path from 'node:path';
 import { before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { buildCatalog, FEATURED_LINES } from '../scripts/lib/catalog.mjs';
+import { pickProbes } from '../scripts/probe-live.mjs';
 import { parseArgs, resolveLine } from '../site/assets/cli.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -40,6 +41,7 @@ test('site details carry what the runner needs', () => {
   const twitter = catalog.details.get('twitter');
   assert.ok(twitter.commands.every((c) => c.web === 'b'));
   assert.equal(catalog.details.get('spotify').commands.find((c) => c.name === 'status').web, 'l');
+  assert.ok(catalog.details.get('dictionary').commands.every((c) => c.web === 'r'), 'a source that refuses servers is flagged, not offered');
 });
 
 test('every featured line parses cleanly against its command', () => {
@@ -68,4 +70,21 @@ test('only examples a command accepts make it into the catalog', () => {
     }
   }
   assert.ok(kept > 500, `expected hundreds of usable examples, got ${kept}`);
+});
+
+test('the live probe picks runnable commands with arguments the command accepts', () => {
+  const hn = pickProbes(catalog.details.get('hackernews'));
+  assert.deepEqual(hn.map((p) => p.line), ['hackernews top --limit 2', 'hackernews search "machine learning" --limit 5']);
+  assert.equal(hn[0].query, 'site=hackernews&cmd=top&a.limit=2');
+  // Nothing to probe where nothing runs on the web.
+  assert.deepEqual(pickProbes(catalog.details.get('twitter')), []);
+  assert.deepEqual(pickProbes(catalog.details.get('dictionary')), []);
+  let total = 0;
+  for (const detail of catalog.details.values()) {
+    const probes = pickProbes(detail);
+    total += probes.length;
+    if (detail.commands.some((c) => c.web === 'w')) assert.ok(probes.length >= 1, `${detail.id} has runnable commands but no probe`);
+    for (const probe of probes) assert.match(probe.query, new RegExp(`^site=${detail.id.replace(/[-]/g, '\\-')}&cmd=`));
+  }
+  assert.ok(total >= catalog.index.counts.webSites);
 });

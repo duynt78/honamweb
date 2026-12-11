@@ -323,6 +323,11 @@ const SANDBOX_WHITELIST = new Set([
   'JSON', 'Math', 'Number', 'String', 'Boolean', 'Array', 'Date',
 ]);
 
+// Added by honamweb (2026-12-11), see evalJsExpr. `this` is the sandbox global, so an
+// expression that mentions it could reach `data` / `root` without naming them.
+const EXPR_READS_DATA = /\b(?:data|this)\b/;
+const EXPR_READS_ROOT = /\b(?:root|this)\b/;
+
 function evalJsExpr(expr: string, ctx: RenderContext): unknown {
   // Guard against absurdly long expressions that could indicate injection.
   if (expr.length > 2000) return undefined;
@@ -345,8 +350,12 @@ function evalJsExpr(expr: string, ctx: RenderContext): unknown {
     // Update mutable sandbox properties — sanitizeContext severs prototype chains.
     sandbox.args = sanitizeContext(ctx.args ?? {});
     sandbox.item = sanitizeContext(ctx.item ?? {});
-    sandbox.data = sanitizeContext(ctx.data);
-    sandbox.root = sanitizeContext(ctx.root);
+    // Changed by honamweb (2026-12-11): `data` and `root` are the whole result set.
+    // Copying them for every item made map/filter over N items cost O(N²) — tens of
+    // seconds for a few thousand rows (`binance top`). Copy them only for the
+    // expressions that can read them.
+    sandbox.data = EXPR_READS_DATA.test(expr) ? sanitizeContext(ctx.data) : null;
+    sandbox.root = EXPR_READS_ROOT.test(expr) ? sanitizeContext(ctx.root) : null;
     sandbox.index = ctx.index ?? 0;
     return script.runInContext(context, { timeout: 50 });
   } catch {

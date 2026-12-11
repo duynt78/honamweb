@@ -15,23 +15,24 @@ import { webRunState } from '../../server/policy.mjs';
 import { parseArgs, tokenize } from '../../site/assets/cli.js';
 
 /** One-letter codes used in the compact index. */
-export const WEB_FLAG = { web: 'w', browser: 'b', write: 'x', local: 'l', credentials: 'k' };
+export const WEB_FLAG = { web: 'w', browser: 'b', write: 'x', local: 'l', credentials: 'k', blocked: 'r' };
 
 /**
  * Commands offered as starting points in the runner. The build fails if one of
  * them stops being runnable on the web, so the home screen never offers a dead end.
+ * Each line was also run against the live deployment before it was listed here.
  */
 export const FEATURED_LINES = [
   'hackernews top --limit 5',
   'wikipedia summary "Hà Nội" --lang vi',
-  'wttr current "Ho Chi Minh City"',
+  'wttr current Hanoi',
   'coingecko top --limit 10',
+  'binance top --limit 10',
   'github-trending repos --language python --limit 10',
   'arxiv search "large language model" --limit 5',
   'hf models --limit 10',
   'google trends --region VN --limit 10',
-  'rest-countries country vietnam',
-  'dictionary search serendipity',
+  'bbc news --limit 5',
   'npm package react',
   'stackoverflow hot --limit 5',
 ];

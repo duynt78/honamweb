@@ -51,6 +51,10 @@ const BLOCK_MESSAGES = {
     'Lệnh này cần khóa API hoặc token riêng của bạn nên không chạy được trên web.',
     'Chạy lệnh bằng OpenCLI trên máy của bạn, nơi bạn giữ khóa.',
   ],
+  blocked: [
+    'Website này từ chối yêu cầu gửi từ máy chủ của honamweb nên lệnh không chạy được trên web.',
+    'Chạy lệnh bằng OpenCLI trên máy của bạn.',
+  ],
 };
 
 class RunTimeoutError extends Error {

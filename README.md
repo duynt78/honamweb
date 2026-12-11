@@ -10,7 +10,7 @@ Trang đang chạy: **https://honamweb.vercel.app**
 
 - **Chạy lệnh trên web.** Các lệnh chỉ đọc dữ liệu công khai (Hacker News, Wikipedia, arXiv,
   Hugging Face, CoinGecko, npm…) chạy trực tiếp trên máy chủ bằng chính bộ máy và adapter của
-  OpenCLI. Ở bản OpenCLI 2.1.0 là 254 lệnh của 69 website.
+  OpenCLI. Ở bản OpenCLI 2.1.0 là 231 lệnh của 62 website.
 - **Danh mục đầy đủ.** Cả 171 website và 1.226 lệnh của OpenCLI đều tra cứu được: tham số, cột trả
   về, ví dụ, mã nguồn adapter. Lệnh nào cần trình duyệt đã đăng nhập thì kèm cách chạy trên máy.
 - **Tài liệu đi kèm.** Bản tài liệu OpenCLI được build cùng và phục vụ tại `/docs`.
@@ -37,7 +37,9 @@ node --test "web/tests/*.test.mjs"      # chạy test của phần web
 ## Triển khai
 
 Project Vercel `honamweb` build từ nhánh `main` của kho này bằng `node web/scripts/build.mjs`
-(khai báo trong `vercel.json`). Không cần biến môi trường nào.
+(khai báo trong `vercel.json`). Không cần biến môi trường nào. Có thể thêm `SEMANTIC_SCHOLAR_API_KEY`
+(miễn phí) nếu muốn các lệnh `semanticscholar` không bị giới hạn lượt; xem
+[`web/README.md`](web/README.md#biến-môi-trường-tùy-chọn).
 
 - **Đã nối Git** (Vercel → project → Settings → Git): mỗi lần push lên `main`, Vercel tự build và
   phát hành bản mới.
@@ -51,7 +53,11 @@ Project Vercel `honamweb` build từ nhánh `main` của kho này bằng `node w
 - Thêm `.vercel/` vào `.gitignore`.
 - Các workflow CI và phát hành của OpenCLI chuyển sang `.github/upstream-workflows/` để GitHub
   không chạy chúng ở kho này.
-- Mã nguồn OpenCLI (`src/`, `clis/`, `extension/`, `app/`, `docs/`…) không bị sửa.
+- Một chỗ sửa trong mã OpenCLI: `src/pipeline/template.ts` chỉ sao chép `data` và `root` vào sandbox
+  khi biểu thức có dùng tới chúng. Kết quả không đổi; các lệnh duyệt qua vài nghìn dòng (như
+  `binance top`) chạy trong vài giây thay vì hơn nửa phút, vừa giới hạn thời gian của máy chủ.
+  `web/tests/pipeline.test.mjs` kiểm tra chỗ sửa này.
+- Phần còn lại của OpenCLI (`clis/`, `extension/`, `app/`, `docs/`, các tệp khác trong `src/`) giữ nguyên.
 
 ## Giấy phép
 

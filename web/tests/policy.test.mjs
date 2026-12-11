@@ -17,6 +17,7 @@ test('only public, browserless, read-only commands run on the web', () => {
   assert.deepEqual(webRunState(entry({ access: undefined })), { runnable: false, reason: 'write' });
   assert.deepEqual(webRunState(entry({ site: 'jira' })), { runnable: false, reason: 'credentials' });
   assert.deepEqual(webRunState(entry({ site: 'spotify' })), { runnable: false, reason: 'local' });
+  assert.deepEqual(webRunState(entry({ site: 'oeis' })), { runnable: false, reason: 'blocked' });
 });
 
 test('the real manifest: every runnable command satisfies the rule', () => {
@@ -35,6 +36,8 @@ test('the real manifest: every runnable command satisfies the rule', () => {
   assert.equal(state('twitter', 'trending').runnable, false);
   assert.equal(state('spotify', 'status').runnable, false);
   assert.equal(state('confluence', 'search').runnable, false);
+  assert.deepEqual(state('dictionary', 'search'), { runnable: false, reason: 'blocked' });
+  assert.equal(state('binance', 'top').runnable, true);
 });
 
 test('the real manifest: denied sites still exist upstream', () => {

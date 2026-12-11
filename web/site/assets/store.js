@@ -38,6 +38,7 @@ export const BLOCK_REASONS = {
   x: 'Lệnh này thay đổi dữ liệu, nên honamweb không chạy nó trên máy chủ.',
   l: 'Lệnh này dùng tệp hoặc ứng dụng trên máy của bạn.',
   k: 'Lệnh này cần khóa API hoặc token riêng của bạn.',
+  r: 'Website này từ chối yêu cầu gửi từ máy chủ của honamweb, nên lệnh chỉ chạy được trên máy của bạn.',
 };
 
 export const BLOCK_LABELS = {
@@ -46,4 +47,5 @@ export const BLOCK_LABELS = {
   x: 'ghi dữ liệu',
   l: 'chạy trên máy',
   k: 'cần khóa riêng',
+  r: 'website chặn máy chủ',
 };

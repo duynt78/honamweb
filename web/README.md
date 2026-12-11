@@ -1,7 +1,8 @@
 # honamweb: phần web
 
-Thư mục này là toàn bộ phần honamweb thêm vào kho mã OpenCLI. Không có tệp nào của OpenCLI bị sửa:
-phần web chỉ đọc `cli-manifest.json`, `dist/`, `clis/` và `docs/` do OpenCLI tạo ra.
+Thư mục này là phần honamweb thêm vào kho mã OpenCLI. Phần web chỉ đọc `cli-manifest.json`, `dist/`,
+`clis/` và `docs/` do OpenCLI tạo ra. Ngoài thư mục này, honamweb sửa đúng một tệp của OpenCLI,
+`src/pipeline/template.ts` (xem [Chỗ sửa trong OpenCLI](#chỗ-sửa-trong-opencli)).
 
 ```
 web/
@@ -14,6 +15,7 @@ web/
 │   ├── build.mjs        build tất cả vào .vercel/output
 │   ├── verify-bundle.mjs kiểm tra function sau khi đóng gói
 │   ├── vercel-standalone.sh  build cho project Vercel chưa nối Git
+│   ├── probe-live.mjs   chạy thử từng website trên bản đang triển khai
 │   ├── dev.mjs          xem thử trên máy
 │   └── lib/             tạo danh mục, đóng gói function
 ├── tests/           test (node:test), không cần mạng
@@ -50,6 +52,19 @@ yêu cầu:
 1. `strategy: public` và `browser: false`: chỉ gọi HTTP tới API công khai.
 2. `access: read`: không thay đổi dữ liệu ở đâu cả.
 3. Không thuộc các website cần khóa riêng hoặc tệp trên máy (`WEB_DENY_SITES`).
+4. Website nguồn chịu trả lời yêu cầu gửi từ máy chủ. Một số website chặn địa chỉ IP của trung tâm dữ
+   liệu (trả về 403 hoặc trang chống bot); chúng cũng nằm trong `WEB_DENY_SITES` với lý do `blocked`
+   và hiện trong danh mục với nhãn "website chặn máy chủ".
+
+Danh sách `blocked` lấy từ lần chạy thử trên bản thật ngày 11/12/2026. Để kiểm tra lại:
+
+```bash
+node web/scripts/probe-live.mjs                      # chạy thử mọi website trên https://honamweb.vercel.app
+node web/scripts/probe-live.mjs --site binance       # chỉ một website
+```
+
+Script chạy mỗi website tối đa hai lệnh thật qua `/api/run`, mất vài phút, và liệt kê website nào không
+còn lệnh nào trả dữ liệu. Cần máy có mạng và đã `npm run build`.
 
 Các lớp bảo vệ khác:
 
@@ -59,6 +74,28 @@ Các lớp bảo vệ khác:
 - Tham số bị giới hạn độ dài; `--limit` và các tham số tương tự có trần (mặc định 100).
 - Mỗi lệnh tối đa 25 giây, tối đa 500 dòng, giới hạn 40 lượt mỗi phút cho một địa chỉ IP.
 - Kết quả thành công được CDN của Vercel lưu đệm 60 giây.
+
+## Biến môi trường tùy chọn
+
+honamweb không cần biến môi trường nào. Một số adapter của OpenCLI đọc thêm khóa nếu có; đặt trong
+Vercel → project → Settings → Environment Variables rồi Redeploy:
+
+| Biến | Tác dụng |
+| --- | --- |
+| `SEMANTIC_SCHOLAR_API_KEY` | Semantic Scholar giới hạn rất chặt lượt gọi không có khóa từ máy chủ dùng chung, nên các lệnh `semanticscholar` thường báo 429. Khóa miễn phí tại semanticscholar.org/product/api. |
+| `NCBI_API_KEY`, `NCBI_EMAIL` | Tăng giới hạn lượt gọi cho các lệnh `pubmed`. |
+| `OPENALEX_MAILTO` | Đưa các lệnh `openalex` vào nhóm ưu tiên của OpenAlex. |
+
+Khóa đặt ở đây dùng chung cho mọi người truy cập trang.
+
+## Chỗ sửa trong OpenCLI
+
+`src/pipeline/template.ts`, hàm `evalJsExpr`: trước đây mỗi lần tính một biểu thức `${{ … }}`, OpenCLI
+sao chép toàn bộ `data` và `root` (cả tập kết quả) vào sandbox. Với bước `map` trên N dòng, chi phí là
+N lần sao chép N dòng. `binance top` (hơn 3.000 cặp giao dịch) mất hơn 30 giây và bị máy chủ dừng. Nay
+hai giá trị này chỉ được sao chép khi biểu thức có nhắc tới `data`, `root` hoặc `this`. Kết quả của mọi
+biểu thức giữ nguyên; bộ test `src/pipeline` của OpenCLI vẫn qua, và `tests/pipeline.test.mjs` giữ cho
+chỗ sửa không bị mất khi cập nhật theo bản gốc.
 
 ## Lệnh thường dùng
 
@@ -70,6 +107,7 @@ node web/scripts/build.mjs --skip-core    # dùng lại dist/ đã build
 node web/scripts/dev.mjs                  # xem thử với mạng thật
 node web/scripts/dev.mjs --mock           # xem thử với dữ liệu mẫu, không cần mạng
 node --test "web/tests/*.test.mjs"        # test (cần chạy npm run build trước)
+node web/scripts/probe-live.mjs           # chạy thử từng website trên bản đang triển khai
 ```
 
 Phần web không có phụ thuộc npm riêng; nó dùng những gì `npm ci` ở thư mục gốc cài.
@@ -129,6 +167,9 @@ Sau khi merge:
    Test sẽ báo nếu một website trong `WEB_DENY_SITES` đổi tên, hoặc một lệnh gợi ý ở trang chủ không
    còn chạy được trên web.
 4. Xem các website "public" mới thêm có cần khóa API không; nếu có, thêm vào `WEB_DENY_SITES`.
+5. Nếu merge báo xung đột ở `src/pipeline/template.ts`, giữ lại chỗ sửa mô tả ở
+   [Chỗ sửa trong OpenCLI](#chỗ-sửa-trong-opencli), trừ khi bản gốc đã tự sửa việc này.
+6. Sau khi triển khai, chạy `node web/scripts/probe-live.mjs` để xem website nào đổi trạng thái.
 
 ## Giấy phép và ghi công
 

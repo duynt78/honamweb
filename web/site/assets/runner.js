@@ -392,10 +392,19 @@ export function createRunner(index) {
       payload = await response.json();
     } catch (err) {
       if (mine.signal.aborted) return undefined;
+      // The platform stops a function that runs past its time limit and answers in plain text.
+      if (response?.status === 504) {
+        return renderProblem({
+          title: ERROR_TITLES.TIMEOUT,
+          message: 'Lệnh chạy quá lâu nên máy chủ đã dừng nó.',
+          hint: 'Thử giảm --limit rồi chạy lại. Lệnh này vẫn chạy được bằng OpenCLI trên máy của bạn.',
+          retry: line,
+        });
+      }
       return renderProblem({
-        title: 'Không kết nối được',
-        message: response ? 'Máy chủ trả về dữ liệu không đọc được.' : 'Không gọi được máy chủ honamweb.',
-        hint: 'Kiểm tra kết nối mạng rồi chạy lại.',
+        title: response ? 'Máy chủ gặp lỗi' : 'Không kết nối được',
+        message: response ? `Máy chủ honamweb trả về mã ${response.status} thay vì kết quả.` : 'Không gọi được máy chủ honamweb.',
+        hint: response ? 'Chạy lại sau ít phút.' : 'Kiểm tra kết nối mạng rồi chạy lại.',
         retry: line,
       });
     }
