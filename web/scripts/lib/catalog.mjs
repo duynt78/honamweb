@@ -27,14 +27,14 @@ export const FEATURED_LINES = [
   'wikipedia summary "Hà Nội" --lang vi',
   'wttr current Hanoi',
   'coingecko top --limit 10',
-  'binance top --limit 10',
+  'binance price BTCUSDT',
   'github-trending repos --language python --limit 10',
   'arxiv search "large language model" --limit 5',
   'hf models --limit 10',
   'google trends --region VN --limit 10',
   'bbc news --limit 5',
   'npm package react',
-  'stackoverflow hot --limit 5',
+  'devto top --limit 5',
 ];
 
 /**

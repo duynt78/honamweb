@@ -55,7 +55,8 @@ export function renderLocal(index) {
         h('tr', null, h('td', null, 'Đọc dữ liệu công khai qua API'), h('td', { text: 'Chạy được' }), h('td', { text: 'Chạy được' })),
         h('tr', null, h('td', null, 'Cần trình duyệt đã đăng nhập'), h('td', { text: 'Không' }), h('td', { text: 'Chạy được' })),
         h('tr', null, h('td', null, 'Đăng bài, bấm thích, gửi tin'), h('td', { text: 'Không' }), h('td', { text: 'Chạy được' })),
-        h('tr', null, h('td', null, 'Cần khóa API hoặc tệp trên máy'), h('td', { text: 'Không' }), h('td', { text: 'Chạy được' })))),
+        h('tr', null, h('td', null, 'Cần khóa API hoặc tệp trên máy'), h('td', { text: 'Không' }), h('td', { text: 'Chạy được' })),
+        h('tr', null, h('td', null, 'Website nguồn chặn yêu cầu từ máy chủ'), h('td', { text: 'Không' }), h('td', { text: 'Chạy được' })))),
     h('p', null,
       'Đọc thêm trong ', docsLink(index, 'guide/getting-started', 'tài liệu OpenCLI'),
       ', hoặc gõ ', code('opencli <website> --help'), ' sau khi cài.'));
@@ -84,7 +85,7 @@ export function renderAbout(index) {
     h('h2', { text: 'Chạy được gì ở đây' }),
     h('p', null,
       `${formatCount(counts.webCommands)} lệnh của ${formatCount(counts.webSites)} website: các lệnh chỉ đọc dữ liệu công khai, không cần đăng nhập. `,
-      `${formatCount(counts.commands - counts.webCommands)} lệnh còn lại cần trình duyệt đã đăng nhập, khóa riêng, hoặc thay đổi dữ liệu. `,
+      `${formatCount(counts.commands - counts.webCommands)} lệnh còn lại cần trình duyệt đã đăng nhập hoặc khóa riêng, thay đổi dữ liệu, hoặc thuộc website từ chối yêu cầu gửi từ máy chủ. `,
       h('a', { href: '#/tren-may', text: 'Chúng chạy trên máy của bạn' }), '.'),
     h('p', null, 'Kết quả được lưu đệm khoảng một phút. Nút Chạy lại lấy dữ liệu mới.'),
 
