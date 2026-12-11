@@ -48,6 +48,15 @@ test('runs a pipeline command through the OpenCLI engine', async () => {
   assert.equal(res.headers['x-content-type-options'], 'nosniff');
 });
 
+test('brief answers say whether a command works without sending the rows', async () => {
+  const res = await call(handler, '/api/run?site=hackernews&cmd=top&a.limit=3&brief=1');
+  assert.equal(res.status, 200);
+  assert.equal(res.body.ok, true);
+  assert.equal(res.body.count, 3);
+  assert.deepEqual(res.body.columns, ['rank', 'id', 'title', 'score', 'author', 'comments', 'url']);
+  assert.equal('data' in res.body, false);
+});
+
 test('runs a function command with positional and named arguments', async () => {
   const res = await call(handler, `/api/run?site=wikipedia&cmd=summary&a.title=${encodeURIComponent('Hà Nội')}&a.lang=vi`);
   assert.equal(res.status, 200);

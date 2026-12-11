@@ -40,7 +40,7 @@ before(async () => {
     if (req.url === '/to-other-ip') { res.writeHead(302, { location: `http://127.0.0.2:${port}/secret` }); return res.end(); }
     if (req.url === '/to-hostname') { res.writeHead(302, { location: `http://localhost:${port}/secret` }); return res.end(); }
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ path: req.url }));
+    res.end(JSON.stringify(req.url === '/agent' ? { agent: req.headers['user-agent'] ?? null } : { path: req.url }));
   });
   await new Promise((resolve) => server.listen(0, '0.0.0.0', resolve));
   port = server.address().port;
@@ -70,4 +70,14 @@ test('an allowed destination works, and a redirect away from it is still checked
 test('redirects to a hostname are resolved through the guarded lookup', async () => {
   const guarded = createGuardedFetch({ undici, allowAddress: (address) => address === '127.0.0.1' && false, allowPort: anyPort });
   await assert.rejects(guarded(`http://localhost:${port}/to-hostname`), (err) => /non-public address/.test(cause(err)));
+});
+
+test('requests identify themselves the way Node\'s own fetch does, unless the adapter says otherwise', async () => {
+  const guarded = createGuardedFetch({ undici, allowAddress: (address) => address === '127.0.0.1', allowPort: anyPort });
+  const url = `http://127.0.0.1:${port}/agent`;
+  assert.deepEqual(await (await guarded(url)).json(), { agent: 'node' });
+  assert.deepEqual(await (await guarded(url, { headers: { accept: 'application/json' } })).json(), { agent: 'node' });
+  assert.deepEqual(await (await guarded(url, { headers: { 'User-Agent': 'opencli-test/1.0' } })).json(), { agent: 'opencli-test/1.0' });
+  assert.deepEqual(await (await guarded(url, { headers: new Headers({ 'user-agent': 'from-headers/2' }) })).json(), { agent: 'from-headers/2' });
+  assert.deepEqual(await (await guarded(new Request(url, { headers: { 'user-agent': 'from-request/3' } }))).json(), { agent: 'from-request/3' });
 });

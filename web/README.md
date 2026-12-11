@@ -35,7 +35,8 @@ Handler nạp adapter trong `clis/`, gọi `executeCommand` của OpenCLI, trả
 ```
 
 Lỗi trả về `{ "ok": false, "error": { "code", "message", "hint" } }` kèm mã HTTP tương ứng.
-`GET /api/run?health=1` báo phiên bản và số lệnh.
+`GET /api/run?health=1` báo phiên bản và số lệnh. Thêm `&brief=1` vào một lệnh để chạy nó nhưng không
+nhận về các dòng dữ liệu, tiện khi chỉ cần kiểm tra lệnh còn chạy được không.
 
 **Giao diện.** Trang tĩnh. Dòng lệnh trong trình duyệt hiểu cùng cú pháp với `opencli`
 (`site/assets/cli.js`); các định dạng CSV, Markdown, YAML theo đúng cách OpenCLI in ra

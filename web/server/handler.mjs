@@ -2,6 +2,7 @@
  * honamweb API: run a public, read-only OpenCLI command and return its rows.
  *
  *   GET /api/run?site=hackernews&cmd=top&a.limit=5
+ *   GET /api/run?site=hackernews&cmd=top&brief=1   run it, but answer without the rows
  *   GET /api/run?health=1
  *
  * Arguments are passed as `a.<name>=<value>` so they can never collide with the
@@ -221,7 +222,8 @@ export function createHandler(options = {}) {
       }
 
       const elapsedMs = now() - startedAt;
-      const { json, count } = buildSuccessBody(entry, outcome, elapsedMs, new Date(now()).toISOString());
+      const brief = url.searchParams.has('brief');
+      const { json, count } = buildSuccessBody(entry, outcome, elapsedMs, new Date(now()).toISOString(), brief);
       console.log(`[honamweb] ${entry.site}/${entry.name} ok ${elapsedMs}ms rows=${count}`);
       return sendJson(
         res, 200, json,
@@ -264,8 +266,11 @@ function clientIp(req) {
   return first || req.headers?.['x-real-ip'] || req.socket?.remoteAddress || 'unknown';
 }
 
-/** @returns {{ json: string, count: number }} the serialized response body and its row count */
-function buildSuccessBody(entry, outcome, elapsedMs, ranAt) {
+/**
+ * @param {boolean} [brief] leave the rows out: enough to check that a command still works
+ * @returns {{ json: string, count: number }} the serialized response body and its row count
+ */
+function buildSuccessBody(entry, outcome, elapsedMs, ranAt, brief = false) {
   const { cmd, footerExtra } = outcome;
   let data = outcome.data ?? null;
   const total = Array.isArray(data) ? data.length : data === null ? 0 : 1;
@@ -287,6 +292,7 @@ function buildSuccessBody(entry, outcome, elapsedMs, ranAt) {
     meta.count = data.length;
     meta.truncated = true;
   }
+  if (brief) return { json: safeStringify(meta), count: meta.count };
   let json = safeStringify({ ...meta, data });
   // Keep the response well under Vercel's function payload limit.
   while (Buffer.byteLength(json) > MAX_BODY_BYTES && Array.isArray(data) && data.length > 1) {

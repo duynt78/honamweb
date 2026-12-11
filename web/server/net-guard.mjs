@@ -48,6 +48,9 @@ for (const [addr, prefix] of [
 
 const ALLOWED_PORTS = new Set(['', '80', '443']);
 
+/** What Node's own fetch sends when a caller sets no User-Agent. */
+export const DEFAULT_USER_AGENT = 'node';
+
 /**
  * @param {string} address an IPv4 or IPv6 literal
  * @returns {boolean} true only for addresses on the public internet
@@ -164,7 +167,11 @@ export function createGuardedFetch({ undici, allowAddress = isPublicAddress, all
     }
     const url = new URL(String(target));
     assertRequestAllowed(url, { allowAddress, allowPort: portAllowed });
-    return undici.fetch(url, { ...options, dispatcher });
+    // Node's built-in fetch calls itself "node"; the undici package would say "undici".
+    // Adapters were written and tested against the former, and some public APIs tell them apart.
+    const headers = new undici.Headers(options.headers ?? undefined);
+    if (!headers.has('user-agent')) headers.set('user-agent', DEFAULT_USER_AGENT);
+    return undici.fetch(url, { ...options, headers, dispatcher });
   };
 }
 
