@@ -315,9 +315,13 @@ function offsetMinutes(text) {
     if (!text) return null;
     const lower = text.toLowerCase();
     if (lower in ZONES) return ZONES[lower];
-    const m = /^([+-])(\d{2}):?(\d{2})?$/.exec(text);
+    // `+0700`, `+07:00`, and the `GMT+7` / `UTC+07:00` forms some publishers write.
+    const m = /^(?:gmt|utc|ut)?([+-])(\d{1,2})(?::?(\d{2}))?$/.exec(lower);
     if (!m) return null;
-    const minutes = Number(m[2]) * 60 + Number(m[3] ?? 0);
+    const hours = Number(m[2]);
+    const mins = Number(m[3] ?? 0);
+    if (hours > 14 || mins > 59) return null;
+    const minutes = hours * 60 + mins;
     return m[1] === '-' ? -minutes : minutes;
 }
 
@@ -345,7 +349,7 @@ export function normalizeDate(raw) {
         };
     }
     else {
-        const rfc = /^(?:[^\d\s,]{2,12},?\s+)?(\d{1,2})[\s-]+([A-Za-z]{3,9})\.?[\s-]+(\d{2,4})(?:[\s,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?(?:\s*([+-]\d{2}:?\d{2}|[A-Za-z]{1,5}))?$/.exec(text);
+        const rfc = /^(?:[^\d\s,]{2,12},?\s+)?(\d{1,2})[\s-]+([A-Za-z]{3,9})\.?[\s-]+(\d{2,4})(?:[\s,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?(?:\s*((?:GMT|UTC|UT)?[+-]\d{1,2}(?::?\d{2})?|[A-Za-z]{1,5}))?$/i.exec(text);
         const month = rfc ? MONTHS[rfc[2].slice(0, 3).toLowerCase()] : undefined;
         if (rfc && month) {
             let year = Number(rfc[3]);
@@ -741,6 +745,33 @@ function looksLikeFeedFile(url) {
     return /(^|\/)(feed|feeds|rss|atom)\/?$/.test(path) || /\/(feed|rss|atom)\/[^/]+\/?$/.test(path) || /\/feeds\/posts\/default$/.test(path);
 }
 
+const GENERAL_FEED = /(^|[/._-])(tin-moi-nhat|moi-nhat|tin-moi|trang-chu|home|index|latest|newest|all|main|frontpage|top-?stories)([/._-]|$)/;
+const COMMENT_FEED = /comment|bình luận|binh-luan/;
+
+/**
+ * Order feed candidates the way a person would pick them: a site-wide feed
+ * ("latest", "home", "tin mới nhất") first, sections next, comment feeds last.
+ * Keeps the page's own order within each group.
+ * @template {string | { url: string, title?: string }} T
+ * @param {T[]} entries
+ * @returns {T[]}
+ */
+export function rankFeeds(entries) {
+    const score = (entry) => {
+        const url = typeof entry === 'string' ? entry : entry.url;
+        const title = typeof entry === 'string' ? '' : entry.title ?? '';
+        let path = '';
+        try { path = new URL(url).pathname.toLowerCase(); } catch { path = String(url).toLowerCase(); }
+        const text = `${path} ${title.toLowerCase()}`;
+        if (COMMENT_FEED.test(text)) return 2;
+        if (GENERAL_FEED.test(path) || /tin mới nhất|trang chủ|latest|all posts/.test(title.toLowerCase())) return 0;
+        // A feed at the top of the site (`/feed`, `/rss.xml`) is the site-wide one.
+        if (/^\/(feed|rss|atom|feeds)(\.xml|\.rss)?\/?$/.test(path) || /^\/(rss|feed|atom|index)\.(xml|rss|atom)$/.test(path)) return 0;
+        return 1;
+    };
+    return entries.map((entry, i) => ({ entry, i, s: score(entry) })).sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.entry);
+}
+
 /** A link that most likely leads to a page listing the site's feeds: `/rss.htm`, `/rss`, an anchor that says "RSS". */
 function looksLikeFeedPage(url, text) {
     let path;
@@ -826,10 +857,7 @@ export function scanHtml(html, pageUrl) {
             }
         }
     }
-    // Comment feeds are rarely what a person wants; keep them, but last.
-    const isComments = (entry) => /comment/i.test(entry.url) || /comment|bình luận/i.test(entry.title);
-    declared.sort((a, b) => Number(isComments(a)) - Number(isComments(b)));
-    return { title: siteName || title, declared, files, pages };
+    return { title: siteName || title, declared: rankFeeds(declared), files: rankFeeds(files), pages };
 }
 
 /** Whether a fetched body is an HTML page, going by its first bytes or by what the server called it. */

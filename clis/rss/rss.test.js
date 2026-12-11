@@ -6,7 +6,7 @@ import './find.js';
 import './read.js';
 import {
     COMMON_FEED_PATHS, DISCOVERY_MAX_REQUESTS, decodeBody, decodeEntities, discoverFeeds, htmlToText, normalizeAddress,
-    normalizeDate, parseFeed, parseXml, scanHtml, sniffKind, textOf, truncate,
+    normalizeDate, parseFeed, parseXml, rankFeeds, scanHtml, sniffKind, textOf, truncate,
 } from './utils.js';
 
 // All content below is sample data for a made-up site.
@@ -185,6 +185,11 @@ describe('rss text helpers', () => {
         expect(normalizeDate('2026-12-11 08:30:00')).toEqual({ text: '2026-12-11T08:30:00', time: Date.UTC(2026, 11, 11, 8, 30) });
         expect(normalizeDate('2026-12-11')?.text).toBe('2026-12-11');
         expect(normalizeDate('11 Dec 2026')?.text).toBe('2026-12-11');
+        // Some publishers write the offset as GMT+7.
+        expect(normalizeDate('Fri, 11 Dec 2026 13:37:47 GMT+7')).toEqual({ text: '2026-12-11T13:37:47+07:00', time: Date.UTC(2026, 11, 11, 6, 37, 47) });
+        expect(normalizeDate('Fri, 11 Dec 2026 13:37:47 UTC+07:00')?.text).toBe('2026-12-11T13:37:47+07:00');
+        expect(normalizeDate('Fri, 11 Dec 2026 13:37:47 GMT-0330')?.text).toBe('2026-12-11T13:37:47-03:30');
+        expect(normalizeDate('Fri, 11 Dec 2026 13:37:47 GMT+25')?.time).toBeNull();
     });
 
     it('passes through dates it cannot read instead of guessing', () => {
@@ -342,6 +347,42 @@ describe('rss page scanning', () => {
         ]);
         expect(scan.files).toEqual(['https://baomau.example/rss/the-thao.rss']);
         expect(scan.pages).toEqual(['https://baomau.example/rss.htm']);
+    });
+
+    it('puts the site-wide feed first and comment feeds last', () => {
+        const ranked = rankFeeds([
+            'https://bao.example/rss/the-gioi.rss',
+            'https://bao.example/rss/binh-luan.rss',
+            'https://bao.example/rss/thoi-su.rss',
+            'https://bao.example/rss/tin-moi-nhat.rss',
+        ]);
+        expect(ranked).toEqual([
+            'https://bao.example/rss/tin-moi-nhat.rss',
+            'https://bao.example/rss/the-gioi.rss',
+            'https://bao.example/rss/thoi-su.rss',
+            'https://bao.example/rss/binh-luan.rss',
+        ]);
+        expect(rankFeeds(['https://b.example/tag/go/feed', 'https://b.example/feed/', 'https://b.example/comments/feed']))
+            .toEqual(['https://b.example/feed/', 'https://b.example/tag/go/feed', 'https://b.example/comments/feed']);
+        expect(rankFeeds([{ url: 'https://b.example/a.xml', title: 'Sport' }, { url: 'https://b.example/b.xml', title: 'Tin mới nhất' }]).map((e) => e.title))
+            .toEqual(['Tin mới nhất', 'Sport']);
+        // Names that merely contain a general word are sections.
+        expect(rankFeeds(['https://b.example/rss/the-thao.rss', 'https://b.example/rss/homestay.rss'])).toEqual(['https://b.example/rss/the-thao.rss', 'https://b.example/rss/homestay.rss']);
+    });
+
+    it('a feed listing page yields its site-wide feed first', async () => {
+        const sections = ['the-gioi', 'thoi-su', 'kinh-doanh', 'giai-tri', 'the-thao', 'phap-luat', 'giao-duc'];
+        const listing = `<html><body>${sections.map((name) => `<a href="/rss/${name}.rss">${name}</a>`).join('')}<a href="/rss/tin-moi-nhat.rss">Trang chủ</a></body></html>`;
+        const routes = {
+            'https://bao.example/': () => respond('<html><head><title>Báo</title></head><body>x</body></html>', { type: 'text/html' }),
+            'https://bao.example/rss': () => respond(listing, { type: 'text/html' }),
+            'https://bao.example/rss/tin-moi-nhat.rss': RSS,
+        };
+        for (const name of sections) routes[`https://bao.example/rss/${name}.rss`] = RSS.replace('Tin mới nhất - Báo Mẫu', name).replace('Hà Nội đón đợt rét', name);
+        stubNetwork(routes);
+        const found = await discoverFeeds(new URL('https://bao.example/'), { limit: 5, label: 'rss find' });
+        expect(found.feeds[0].url).toBe('https://bao.example/rss/tin-moi-nhat.rss');
+        expect(found.feeds).toHaveLength(5);
     });
 
     it('honours <base href> and falls back to the page title', () => {
