@@ -10,9 +10,11 @@ Trang đang chạy: **https://honamweb.vercel.app**
 
 - **Chạy lệnh trên web.** Các lệnh chỉ đọc dữ liệu công khai (Hacker News, Wikipedia, arXiv,
   Hugging Face, CoinGecko, npm…) chạy trực tiếp trên máy chủ bằng chính bộ máy và adapter của
-  OpenCLI. Ở bản OpenCLI 2.1.0 là 231 lệnh của 62 website.
-- **Danh mục đầy đủ.** Cả 171 website và 1.226 lệnh của OpenCLI đều tra cứu được: tham số, cột trả
-  về, ví dụ, mã nguồn adapter. Lệnh nào cần trình duyệt đã đăng nhập thì kèm cách chạy trên máy.
+  OpenCLI. Ở bản OpenCLI 2.1.0 (cùng adapter `rss` honamweb thêm vào) là 233 lệnh của 63 website.
+- **Danh mục đầy đủ.** Cả 172 website và 1.228 lệnh đều tra cứu được: tham số, cột trả về, ví dụ,
+  mã nguồn adapter. Lệnh nào cần trình duyệt đã đăng nhập thì kèm cách chạy trên máy.
+- **Thêm website.** Dán địa chỉ một website có nguồn tin (RSS, Atom, JSON Feed) vào khung
+  "Thêm website" ở trang Danh mục: website đó vào danh mục và tải bài mới nhất như mọi website khác.
 - **Tài liệu đi kèm.** Bản tài liệu OpenCLI được build cùng và phục vụ tại `/docs`.
 
 ## Kho mã này gồm gì
@@ -47,6 +49,40 @@ Project Vercel `honamweb` build từ nhánh `main` của kho này bằng `node w
   `web/scripts/vercel-standalone.sh`. Sau khi push, bấm **Redeploy** trong Vercel để lấy commit mới
   nhất. Chi tiết trong [`web/README.md`](web/README.md#build-trên-vercel).
 
+## Thêm website vào danh mục
+
+Mỗi website trong danh mục là một nhóm lệnh. Có ba cách thêm, tùy website có nguồn tin hay không và
+bạn muốn ai thấy nó:
+
+| Cách | Thêm ở đâu | Ai thấy |
+| --- | --- | --- |
+| Khung **Thêm website** trên trang Danh mục | Dán địa chỉ website, chọn nguồn tin, bấm "Thêm vào danh mục". Không sửa mã. | Chỉ trình duyệt đó |
+| Tệp [`web/sites.json`](web/sites.json) | Thêm một mục `{ "id", "title", "url", "feed" }`, push, rồi triển khai lại. | Mọi người |
+| Adapter OpenCLI | Thư mục `clis/<tên-website>/`, mỗi lệnh một tệp `.js`. Dùng khi website không có nguồn tin. | Mọi người |
+
+Hai cách đầu dùng adapter `rss` (`clis/rss/`): khung Thêm website chạy `rss find <địa chỉ>` để tìm
+nguồn tin, và lệnh `feed` của website được thêm chính là `rss read <nguồn tin>`. Ví dụ `web/sites.json`:
+
+```json
+[
+  {
+    "id": "vnexpress",
+    "title": "VnExpress",
+    "url": "https://vnexpress.net/",
+    "feed": "https://vnexpress.net/rss/tin-moi-nhat.rss"
+  }
+]
+```
+
+`id` là tên dùng trong dòng lệnh (chữ thường không dấu, số, dấu gạch ngang; không trùng website có
+sẵn), `url` có thể bỏ trống. Bản dựng kiểm tra tệp và dừng lại, kèm lời giải thích, nếu một mục sai.
+
+Với adapter mới: viết theo [hướng dẫn của OpenCLI](docs/developer/ts-adapter.md) (`clis/rss/read.js`
+là một ví dụ ngắn), chạy `npm run build` để cập nhật `cli-manifest.json`, thêm trang
+`docs/adapters/browser/<tên-website>.md` và một dòng trong `docs/adapters/index.md`. Lệnh chỉ đọc dữ
+liệu công khai, không cần trình duyệt (`strategy: public`, `browser: false`, `access: read`) tự chạy
+được trên web; quy tắc nằm trong [`web/README.md`](web/README.md#lệnh-nào-chạy-trên-máy-chủ).
+
 ## Khác gì so với OpenCLI gốc
 
 - Thêm thư mục `web/`, tệp `vercel.json` và phần đầu README này.
@@ -60,6 +96,10 @@ Project Vercel `honamweb` build từ nhánh `main` của kho này bằng `node w
   - `clis/binance/top.js`, `ticker.js`, `gainers.js`, `losers.js`: bản gốc trả về các dòng chỉ có
     rank và symbol, và `losers` xếp mức giảm nhỏ nhất lên đầu. Nay các cột có đủ dữ liệu và thứ tự
     đúng.
+- Thêm adapter `rss` (`clis/rss/`: `rss find` tìm nguồn tin của một website, `rss read` đọc một nguồn
+  tin RSS, Atom hoặc JSON Feed), kèm test `clis/rss/rss.test.js`, trang tài liệu
+  `docs/adapters/browser/rss.md` và một dòng trong `docs/adapters/index.md` và
+  `docs/.vitepress/config.mts`. `cli-manifest.json` được tạo lại để có hai lệnh này.
 - Phần còn lại của OpenCLI (`extension/`, `app/`, `docs/`, các adapter và tệp `src/` khác) giữ nguyên.
 
 ## Giấy phép

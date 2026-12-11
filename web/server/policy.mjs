@@ -70,6 +70,20 @@ export function isWebRunnable(entry) {
 export const MAX_ARG_LENGTH = 400;
 
 /**
+ * Rate-limit tokens a run spends. Most commands make a request or two; these
+ * make many on the visitor's behalf, so they count for more.
+ * @type {Map<string, number>}
+ */
+const RUN_COSTS = new Map([
+  ['rss/find', 5], // up to 14 requests to probe a website for feeds
+]);
+
+/** @param {{ site: string, name: string }} entry */
+export function runCost(entry) {
+  return RUN_COSTS.get(`${entry.site}/${entry.name}`) ?? 1;
+}
+
+/**
  * Upper bounds for numeric arguments that control how much work a command does.
  * A command's own default always stays reachable, even when it is above the cap.
  * @type {Array<[RegExp, number]>}

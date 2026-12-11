@@ -18,8 +18,10 @@ before(async () => {
 test('index covers the whole manifest', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'cli-manifest.json'), 'utf8'));
   const { index } = catalog;
-  assert.equal(index.counts.commands, manifest.length);
-  assert.equal(index.sites.reduce((sum, site) => sum + site.commands.length, 0), manifest.length);
+  // Websites from web/sites.json add one command each on top of OpenCLI's.
+  const added = index.sites.filter((site) => site.feed).length;
+  assert.equal(index.counts.commands, manifest.length + added);
+  assert.equal(index.sites.reduce((sum, site) => sum + site.commands.length, 0), manifest.length + added);
   assert.equal(index.counts.sites, index.sites.length);
   assert.equal(index.counts.webCommands, index.sites.reduce((sum, site) => sum + site.commands.filter((c) => c[2] === 'w').length, 0));
   assert.ok(index.opencli.version);

@@ -23,6 +23,45 @@ const COINS = [
   ['binancecoin', 'bnb', 'BNB', 5, 712.6, 0.37, 103000000000, 1900000000, 718.2, 705.3],
 ];
 
+/** A made-up news site with two feeds, and a made-up blog that only publishes /feed. */
+const NEWS_ITEMS = [
+  ['Hà Nội đón đợt rét đầu mùa, nhiệt độ thấp nhất 12 độ C', 'ha-noi-ret-dau-mua', 'Fri, 11 Dec 2026 08:30:00 +0700', 'Không khí lạnh tràn về khiến trời rét về đêm và sáng sớm.'],
+  ['Giá cà phê và hồ tiêu cùng tăng mạnh', 'gia-ca-phe-tang', 'Fri, 11 Dec 2026 07:05:00 +0700', 'Thị trường nông sản sáng nay ghi nhận mức tăng cao nhất trong tuần.'],
+  ['Khai trương tuyến xe buýt điện mới qua trung tâm', 'xe-buyt-dien-moi', 'Thu, 10 Dec 2026 21:40:00 +0700', 'Tuyến xe chạy từ 5 giờ sáng đến 10 giờ tối, mỗi chuyến cách nhau 15 phút.'],
+  ['Thư viện thành phố mở cửa đến 22 giờ trong mùa thi', 'thu-vien-mo-muon', 'Thu, 10 Dec 2026 18:15:00 +0700', 'Sinh viên có thể mượn phòng học nhóm miễn phí.'],
+  ['Lễ hội ánh sáng cuối năm thu hút đông khách', 'le-hoi-anh-sang', 'Thu, 10 Dec 2026 16:00:00 +0700', 'Hơn 200 mô hình đèn được trưng bày dọc bờ hồ.'],
+];
+
+function rssFeed(title, items) {
+  const entries = items.map(([headline, slug, date, summary]) => `
+    <item>
+      <title><![CDATA[${headline}]]></title>
+      <link>https://baomau.example/${slug}.html</link>
+      <pubDate>${date}</pubDate>
+      <description><![CDATA[<p>${summary}</p>]]></description>
+    </item>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>${title}</title><link>https://baomau.example/</link>${entries}
+</channel></rss>`;
+}
+
+const NEWS_HOME = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Báo Mẫu - Tin nhanh</title>
+<meta property="og:site_name" content="Báo Mẫu">
+<link rel="alternate" type="application/rss+xml" title="Tin mới nhất" href="/rss/tin-moi-nhat.rss">
+<link rel="alternate" type="application/rss+xml" title="Đời sống" href="/rss/doi-song.rss">
+</head><body><h1>Báo Mẫu</h1></body></html>`;
+
+const BLOG_FEED = `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Nhật ký lập trình</title>
+<link rel="alternate" href="https://nhatky.example/"/>
+<entry><title>Viết adapter đọc RSS</title><link href="https://nhatky.example/rss-adapter"/><published>2026-12-09T08:00:00+07:00</published><summary>Ghi chép khi viết một adapter đọc nguồn tin.</summary></entry>
+<entry><title>Kiểm thử không cần mạng</title><link href="https://nhatky.example/offline-tests"/><published>2026-12-02T20:00:00+07:00</published><summary>Giả lập internet trong bài kiểm thử.</summary></entry>
+</feed>`;
+
+function text(body, type, status = 200) {
+  return new Response(body, { status, headers: { 'content-type': type } });
+}
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 }
@@ -71,6 +110,19 @@ export function createFixtureFetch({ delayMs = 0 } = {}) {
         id, symbol, name, market_cap_rank: rank, current_price: price, price_change_percentage_24h: change,
         market_cap: cap, total_volume: volume, high_24h: high, low_24h: low,
       })));
+    }
+
+    if (url.hostname === 'baomau.example') {
+      if (url.pathname === '/') return text(NEWS_HOME, 'text/html; charset=utf-8');
+      if (url.pathname === '/rss/tin-moi-nhat.rss') return text(rssFeed('Tin mới nhất - Báo Mẫu', NEWS_ITEMS), 'application/rss+xml; charset=utf-8');
+      if (url.pathname === '/rss/doi-song.rss') return text(rssFeed('Đời sống - Báo Mẫu', NEWS_ITEMS.slice(2)), 'application/rss+xml; charset=utf-8');
+      return text('<html><body>Không tìm thấy trang</body></html>', 'text/html', 404);
+    }
+
+    if (url.hostname === 'nhatky.example') {
+      if (url.pathname === '/') return text('<!DOCTYPE html><html><head><title>Nhật ký lập trình</title></head><body>Xin chào</body></html>', 'text/html');
+      if (url.pathname === '/feed') return text(BLOG_FEED, 'application/atom+xml');
+      return text('<html><body>404</body></html>', 'text/html', 404);
     }
 
     const error = new TypeError('fetch failed');

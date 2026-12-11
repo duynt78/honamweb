@@ -5,7 +5,8 @@
 import { buildLine, isBooleanArg, parseArgs, quote, resolveLine, runQuery, suggest } from './cli.js';
 import { append, clear, code, copyButton, download, h, readStore, writeStore } from './dom.js';
 import * as fmt from './format.js';
-import { BLOCK_REASONS, getDetail, loadDetail } from './store.js';
+import { countCatalog, feedRunnerLine, typedAddress } from './sites.js';
+import { BLOCK_REASONS, getDetail, loadDetail, onSitesChange } from './store.js';
 
 const VIEWS = [
   { id: 'table', label: 'Bảng' },
@@ -46,7 +47,8 @@ const ERROR_TITLES = {
  * @returns {{ el: HTMLElement, show: (params: URLSearchParams) => void }}
  */
 export function createRunner(index) {
-  const webSites = index.sites.filter((site) => site.commands.some((c) => c[2] === 'w'));
+  // Read from the index every time: websites can be added while the app is open.
+  const webSites = () => index.sites.filter((site) => site.commands.some((c) => c[2] === 'w'));
   const defaultLine = index.featured[0] ?? '';
   const savedView = readStore(VIEW_KEY, null);
   let view = savedView === 'table' || savedView === 'list'
@@ -86,11 +88,22 @@ export function createRunner(index) {
       })),
     recentList);
 
-  siteSelect.append(h('option', { value: '', text: 'Chọn website' }));
-  for (const site of webSites) {
-    const label = sameName(site.id, site.title) ? site.id : `${site.id} (${site.title})`;
-    siteSelect.append(h('option', { value: site.id, text: label }));
+  const lede = h('p', { class: 'lede', id: 'cmd-help' });
+
+  /** (Re)fill what depends on the list of websites. */
+  function fillSites() {
+    const chosen = siteSelect.value;
+    clear(siteSelect).append(h('option', { value: '', text: 'Chọn website' }));
+    for (const site of webSites()) {
+      const label = sameName(site.id, site.title) ? site.id : `${site.id} (${site.title})`;
+      siteSelect.append(h('option', { value: site.id, text: label }));
+    }
+    siteSelect.value = [...siteSelect.options].some((option) => option.value === chosen) ? chosen : '';
+    const counts = countCatalog(index);
+    lede.textContent = `Gõ lệnh, hoặc chọn website và lệnh bên dưới. ${fmt.formatCount(counts.webCommands)} lệnh của `
+      + `${fmt.formatCount(counts.webSites)} website chạy ngay tại đây.`;
   }
+  fillSites();
 
   const form = h('form', { class: 'cmd', novalidate: true },
     h('label', { class: 'cmd-prompt', for: 'cmd-input', text: 'opencli' }),
@@ -104,9 +117,7 @@ export function createRunner(index) {
 
   const el = h('div', { class: 'runner' },
     h('h1', { class: 'visually-hidden', text: 'Chạy lệnh' }),
-    h('p', { class: 'lede', id: 'cmd-help' },
-      `Gõ lệnh, hoặc chọn website và lệnh bên dưới. ${fmt.formatCount(index.counts.webCommands)} lệnh của `,
-      `${fmt.formatCount(index.counts.webSites)} website chạy ngay tại đây.`),
+    lede,
     form,
     status,
     paper,
@@ -143,6 +154,12 @@ export function createRunner(index) {
   });
   argsBox.addEventListener('input', writeLineFromBuilder);
   argsBox.addEventListener('change', writeLineFromBuilder);
+  onSitesChange(() => {
+    fillSites();
+    // The form may be showing a website that was just removed, or a line that just became runnable.
+    syncBuilderFromLine();
+    renderRecent();
+  });
   renderRecent();
   renderIdle();
 
@@ -165,7 +182,7 @@ export function createRunner(index) {
   }
 
   async function pickSite(siteId, commandName, values) {
-    const site = webSites.find((s) => s.id === siteId);
+    const site = webSites().find((s) => s.id === siteId);
     if (!site) return;
     siteSelect.value = siteId;
     let detail;
@@ -327,7 +344,11 @@ export function createRunner(index) {
           title: 'Không có website này',
           message: `honamweb không biết website "${resolved.name}".`,
           fixes: resolved.suggestions.map((site) => replaceWord(line, resolved.name, site)),
-          extra: h('p', null, h('a', { href: `#/danh-muc?q=${encodeURIComponent(resolved.name)}`, text: 'Tìm trong danh mục' }), '.'),
+          extra: h('p', null,
+            h('a', { href: `#/danh-muc?q=${encodeURIComponent(resolved.name)}`, text: 'Tìm trong danh mục' }),
+            ', hoặc ',
+            h('a', { href: `#/danh-muc?them=${encodeURIComponent(typedAddress(resolved.name) ? resolved.name : '')}`, text: 'thêm website này vào danh mục' }),
+            '.'),
         });
       case 'unknown-command':
         return renderProblem({
@@ -384,7 +405,9 @@ export function createRunner(index) {
     const mine = controller;
     renderLoading(line, true);
     announce(`Đang chạy ${line}`);
-    const query = runQuery(resolved.site, command.name, parsed.values) + (options.fresh ? `&fresh=${Date.now()}` : '');
+    // A website added by address has no adapter of its own: its command stands for `rss read <its feed>`.
+    const target = command.run ?? { site: resolved.site, command: command.name, args: {} };
+    const query = runQuery(target.site, target.command, { ...target.args, ...parsed.values }) + (options.fresh ? `&fresh=${Date.now()}` : '');
     let response;
     let payload;
     try {
@@ -418,13 +441,17 @@ export function createRunner(index) {
         title: ERROR_TITLES[error.code] ?? (upstream ? 'Website nguồn không trả lời đúng' : 'Không chạy được'),
         message: error.message,
         hint: error.hint,
-        note: response.status === 502
-          ? 'Một số website chặn yêu cầu đến từ máy chủ ở nước ngoài. Lệnh này vẫn có thể chạy được bằng OpenCLI trên máy của bạn.'
-          : null,
+        note: response.status !== 502 ? null
+          : command.run
+            ? 'Một số website chặn yêu cầu đến từ máy chủ ở nước ngoài, kể cả với nguồn tin của họ.'
+            : 'Một số website chặn yêu cầu đến từ máy chủ ở nước ngoài. Lệnh này vẫn có thể chạy được bằng OpenCLI trên máy của bạn.',
         retry: response.status === 400 || response.status === 403 ? null : line,
       });
     }
-    lastResult = { payload, line, site: resolved.site, command };
+    // A link to a result must open on any device. A website kept in this browser is unknown
+    // elsewhere, so its link carries the OpenCLI command the shortcut stands for.
+    const shareLine = command.run && detail.origin === 'mine' ? feedRunnerLine(command.run.args.url, parsed.values.limit) : line;
+    lastResult = { payload, line, shareLine, site: resolved.site, command };
     renderResult();
     announce(`Xong: ${fmt.formatCount(payload.count)} dòng`);
     return undefined;
@@ -503,7 +530,7 @@ export function createRunner(index) {
 
   function renderResult() {
     if (!lastResult) return;
-    const { payload, line, site, command } = lastResult;
+    const { payload, line, shareLine, site, command } = lastResult;
     const rows = fmt.toRows(payload.data);
     const columns = fmt.resolveColumns(rows, payload.columns);
     const body = h('div', { class: 'paper-body' });
@@ -534,7 +561,7 @@ export function createRunner(index) {
             type: 'button', class: 'btn', text: 'Tải về',
             onclick: async () => download(`${site}-${command.name}.${EXPORTS[view].ext}`, await exportText(), EXPORTS[view].mime),
           }),
-          copyButton('Sao chép liên kết', () => `${location.origin}/#/?c=${encodeURIComponent(line)}`),
+          copyButton('Sao chép liên kết', () => `${location.origin}/#/?c=${encodeURIComponent(shareLine)}`),
           h('button', { type: 'button', class: 'btn', text: 'Chạy lại', onclick: () => execute(line, { fresh: true }) }))));
     fillBody(body, payload, rows, columns);
     // One motion per result: the sheet feeds out of the printer.

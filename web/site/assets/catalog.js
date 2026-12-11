@@ -1,7 +1,9 @@
 /** The catalog: every website and command OpenCLI knows, and each website's page. */
+import { createAddSite } from './add-site.js';
 import { clear, code, copyButton, h } from './dom.js';
 import { formatCount } from './format.js';
-import { BLOCK_LABELS, BLOCK_REASONS, loadDetail } from './store.js';
+import { countCatalog, FEED_COMMAND, feedRunnerLine } from './sites.js';
+import { BLOCK_LABELS, BLOCK_REASONS, loadDetail, onSitesChange, removeLocalSite } from './store.js';
 
 const WHERE = [
   { id: 'all', label: 'Tất cả' },
@@ -38,18 +40,34 @@ export function createCatalog(index) {
   const filters = h('div', { class: 'views', role: 'group', 'aria-label': 'Nơi chạy lệnh' });
   const summary = h('p', { class: 'catalog-summary', role: 'status' });
   const results = h('div', { class: 'catalog-results' });
+  const lede = h('p', { class: 'lede' });
+  const addSite = createAddSite(index);
+
+  function renderLede() {
+    const counts = countCatalog(index);
+    const added = index.sites.filter((site) => site.feed).length;
+    clear(lede).append(
+      `Danh mục có ${formatCount(counts.sites)} website với ${formatCount(counts.commands)} lệnh`,
+      added ? `, trong đó ${formatCount(added)} website được thêm bằng nguồn tin. ` : '. ',
+      h('span', { class: 'mark', text: 'Tên được tô vàng' }),
+      ' là chạy được ngay trên web; phần còn lại chạy trên máy của bạn.');
+  }
+  renderLede();
 
   const el = h('div', { class: 'catalog' },
     h('h1', { text: 'Danh mục' }),
-    h('p', { class: 'lede' },
-      `OpenCLI biết ${formatCount(index.counts.sites)} website với ${formatCount(index.counts.commands)} lệnh. `,
-      h('span', { class: 'mark', text: 'Tên được tô vàng' }),
-      ' là chạy được ngay trên web; phần còn lại chạy trên máy của bạn.'),
+    lede,
+    addSite.el,
     h('div', { class: 'catalog-tools' },
       h('label', { class: 'field grow' }, h('span', { class: 'field-name', text: 'Tìm website hoặc lệnh' }), search),
       filters),
     summary,
     results);
+
+  onSitesChange(() => {
+    renderLede();
+    if (el.isConnected) render();
+  });
 
   search.addEventListener('input', () => {
     clearTimeout(timer);
@@ -102,6 +120,7 @@ export function createCatalog(index) {
       const title = fold(site.id).replace(/[^a-z0-9]/g, '') === fold(site.title).replace(/[^a-z0-9]/g, '') ? '' : site.title;
       list.append(h('li', null, h('a', { href: siteHref(site.id) },
         h('span', { class: hasWeb ? 'cmdtext mark' : 'cmdtext', text: site.id }),
+        site.origin === 'mine' ? h('span', { class: 'index-tag', text: 'bạn thêm' }) : null,
         title ? h('span', { class: 'index-title', text: title }) : null,
         h('span', { class: 'leader', 'aria-hidden': 'true' }),
         h('span', { class: 'index-count', text: `${commands.length} lệnh` }))));
@@ -156,6 +175,10 @@ export function createCatalog(index) {
       where = WHERE.some((item) => item.id === params.get('o')) ? params.get('o') : 'all';
       if (search.value.trim() !== query) search.value = query;
       render();
+      if (params.has('them')) {
+        addSite.show(params);
+        syncHash(); // the address is in the box now; keep it out of the page address
+      }
     },
   };
 }
@@ -175,9 +198,10 @@ export function renderSite(index, id, params) {
       h('p', { class: 'prose' }, `Danh mục không có website "${id}". `, h('a', { href: '#/danh-muc', text: 'Quay lại danh mục' }), '.'));
     return el;
   }
+  if (entry.feed) return renderFeedSite(index, entry, params, el);
   const webCount = entry.commands.filter((c) => c[2] === 'w').length;
   const docsHref = index.docs ? `/docs/adapters/browser/${encodeURIComponent(id)}.html` : `${index.opencli.site}/docs/adapters/browser/${encodeURIComponent(id)}`;
-  const body = h('div', { class: 'site-body' }, h('p', { class: 'prose', text: 'Đang tải các lệnh…' }));
+  const body = h('div', { class: 'site-body' });
 
   el.append(
     h('p', { class: 'crumb' }, h('a', { href: '#/danh-muc', text: 'Danh mục' })),
@@ -195,6 +219,40 @@ export function renderSite(index, id, params) {
       '.'),
     body);
 
+  fillSiteBody(index, id, params, body);
+  return el;
+}
+
+/** The page of a website added by address: what it reads, its one command, and a way to remove it. */
+function renderFeedSite(index, entry, params, el) {
+  const body = h('div', { class: 'site-body' });
+  const facts = h('p', { class: 'lede' },
+    entry.title && fold(entry.title) !== fold(entry.id) ? `${entry.title}. ` : '',
+    'Lệnh ', code(FEED_COMMAND), ' tải các bài mới nhất từ ',
+    h('a', { href: entry.feed, target: '_blank', rel: 'noopener noreferrer', text: 'nguồn tin' }),
+    ' của ',
+    h('a', { href: entry.url, target: '_blank', rel: 'noopener noreferrer', text: entry.domain || entry.url }),
+    '. Trên máy, lệnh tương ứng là ', code(`opencli ${feedRunnerLine(entry.feed)}`), '.');
+  const origin = entry.origin === 'mine'
+    ? h('div', { class: 'site-origin' },
+      h('p', null, 'Bạn đã thêm website này trên trình duyệt này; người khác không thấy nó.'),
+      h('div', { class: 'actions' }, h('button', {
+        type: 'button', class: 'btn', text: 'Xóa khỏi danh mục',
+        onclick: () => { removeLocalSite(entry.id); location.hash = '#/danh-muc'; },
+      })))
+    : h('p', { class: 'fineprint site-origin', text: 'Website này được thêm cho mọi người dùng honamweb, qua tệp web/sites.json.' });
+  el.append(
+    h('p', { class: 'crumb' }, h('a', { href: '#/danh-muc', text: 'Danh mục' })),
+    h('h1', { class: 'cmdtext', text: entry.id }),
+    facts,
+    origin,
+    body);
+  fillSiteBody(index, entry.id, params, body);
+  return el;
+}
+
+function fillSiteBody(index, id, params, body) {
+  body.append(h('p', { class: 'prose', text: 'Đang tải các lệnh…' }));
   loadDetail(id).then((detail) => {
     clear(body);
     if (detail.examples.length) {
@@ -225,7 +283,6 @@ export function renderSite(index, id, params) {
     clear(body);
     body.append(h('p', { class: 'prose' }, 'Không tải được các lệnh của website này. Kiểm tra kết nối mạng rồi tải lại trang.'));
   });
-  return el;
 }
 
 function commandBlock(index, detail, command, open) {

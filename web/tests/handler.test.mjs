@@ -130,3 +130,50 @@ test('rate limits per client', async () => {
   clock += 61_000;
   assert.equal((await call(limited, '/api/run?site=hackernews&cmd=top&a.limit=1', { ip: '203.0.113.50' })).status, 200);
 });
+
+test('rss read turns any feed into rows', async () => {
+  const res = await call(handler, `/api/run?site=rss&cmd=read&a.url=${encodeURIComponent('https://baomau.example/rss/tin-moi-nhat.rss')}&a.limit=2`);
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.columns, ['rank', 'title', 'date', 'summary', 'url']);
+  assert.deepEqual(res.body.data[0], {
+    rank: 1,
+    title: 'Hà Nội đón đợt rét đầu mùa, nhiệt độ thấp nhất 12 độ C',
+    date: '2026-12-11T08:30:00+07:00',
+    summary: 'Không khí lạnh tràn về khiến trời rét về đêm và sáng sớm.',
+    url: 'https://baomau.example/ha-noi-ret-dau-mua.html',
+  });
+  assert.equal(res.body.data.length, 2);
+});
+
+test('rss find lists the feeds a website declares, or the one at a usual address', async () => {
+  const news = await call(handler, '/api/run?site=rss&cmd=find&a.url=baomau.example', { ip: '198.51.100.20' });
+  assert.equal(news.status, 200);
+  assert.deepEqual(news.body.data.map((row) => [row.title, row.type, row.items, row.url]), [
+    ['Tin mới nhất - Báo Mẫu', 'rss', 5, 'https://baomau.example/rss/tin-moi-nhat.rss'],
+    ['Đời sống - Báo Mẫu', 'rss', 3, 'https://baomau.example/rss/doi-song.rss'],
+  ]);
+  const blog = await call(handler, '/api/run?site=rss&cmd=find&a.url=nhatky.example', { ip: '198.51.100.20' });
+  assert.equal(blog.status, 200);
+  assert.deepEqual(blog.body.data.map((row) => [row.title, row.type, row.url]), [['Nhật ký lập trình', 'atom', 'https://nhatky.example/feed']]);
+});
+
+test('rss errors are usable: a web page instead of a feed, a site with no feed, a bad limit', async () => {
+  const page = await call(handler, '/api/run?site=rss&cmd=read&a.url=baomau.example');
+  assert.equal(page.status, 400);
+  assert.match(page.body.error.message, /is a web page/);
+  assert.match(page.body.error.hint, /rss find baomau\.example/);
+  const none = await call(handler, '/api/run?site=rss&cmd=find&a.url=khong-co.example', { ip: '198.51.100.21' });
+  assert.equal(none.status, 502);
+  const limit = await call(handler, `/api/run?site=rss&cmd=read&a.url=${encodeURIComponent('https://baomau.example/rss/doi-song.rss')}&a.limit=500`);
+  assert.equal(limit.status, 400);
+});
+
+test('rss find costs more of the rate limit than an ordinary command', async () => {
+  const limited = makeHandler({ now: () => 5_000_000 });
+  const statuses = [];
+  for (let i = 0; i < 9; i++) statuses.push((await call(limited, '/api/run?site=rss&cmd=find&a.url=nhatky.example', { ip: '203.0.113.60' })).status);
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200, 200, 200, 429]);
+  // Eight finds spent the window; an ordinary command from the same client is refused too, others are not.
+  assert.equal((await call(limited, '/api/run?site=hackernews&cmd=top&a.limit=1', { ip: '203.0.113.60' })).status, 429);
+  assert.equal((await call(limited, '/api/run?site=hackernews&cmd=top&a.limit=1', { ip: '203.0.113.61' })).status, 200);
+});

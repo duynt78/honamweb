@@ -2,7 +2,8 @@
 
 Thư mục này là phần honamweb thêm vào kho mã OpenCLI. Phần web chỉ đọc `cli-manifest.json`, `dist/`,
 `clis/` và `docs/` do OpenCLI tạo ra. Ngoài thư mục này, honamweb sửa năm tệp của OpenCLI:
-`src/pipeline/template.ts` và bốn adapter Binance (xem [Chỗ sửa trong OpenCLI](#chỗ-sửa-trong-opencli)).
+`src/pipeline/template.ts` và bốn adapter Binance (xem [Chỗ sửa trong OpenCLI](#chỗ-sửa-trong-opencli)),
+và thêm adapter `clis/rss/` (đọc nguồn tin RSS, Atom, JSON Feed của bất kỳ website nào).
 
 ```
 web/
@@ -19,15 +20,22 @@ web/
 │   ├── dev.mjs          xem thử trên máy
 │   └── lib/             tạo danh mục, đóng gói function
 ├── tests/           test (node:test), không cần mạng
+├── sites.json       website thêm vào danh mục cho mọi người, mỗi mục một nguồn tin
 └── upstream.json    bản OpenCLI đang dùng
 ```
 
 ## Cách hoạt động
 
-**Danh mục.** Lúc build, `scripts/lib/catalog.mjs` đọc `cli-manifest.json` (1.226 lệnh), lấy nguyên
+**Danh mục.** Lúc build, `scripts/lib/catalog.mjs` đọc `cli-manifest.json` (1.228 lệnh), lấy nguyên
 văn nội dung `--help` từ `dist/src/help.js`, lấy tên hiển thị và ví dụ từ `docs/adapters/browser/*.md`,
 rồi ghi ra `data/index.json` và mỗi website một tệp `data/sites/<id>.json`. Ví dụ nào trong tài liệu
 không khớp với tham số thật của lệnh thì bị loại.
+
+**Website thêm bằng nguồn tin.** Website trong `web/sites.json` được gộp vào `data/index.json` lúc build
+(`readSharedSites`, kiểm tra bằng `site/assets/sites.js`); website thêm bằng khung "Thêm website" được
+lưu trong `localStorage` (khóa `hw.sites`) và gộp vào danh mục ngay trong trình duyệt. Cả hai có đúng một
+lệnh, `feed`, mà giao diện chạy thành `rss read <nguồn tin>` qua `/api/run`. Máy chủ không cần biết
+danh sách này: nó chỉ chạy adapter `rss`, vẫn qua mọi lớp bảo vệ bên dưới.
 
 **Chạy lệnh.** `GET /api/run?site=hackernews&cmd=top&a.limit=5`. Tham số của lệnh mang tiền tố `a.`.
 Handler nạp adapter trong `clis/`, gọi `executeCommand` của OpenCLI, trả về:
@@ -72,7 +80,8 @@ Các lớp bảo vệ khác:
 - Mọi kết nối ra ngoài đi qua `net-guard.mjs`: chỉ http/https, chỉ cổng 80 và 443, từ chối địa chỉ
   loopback, mạng riêng, link-local (metadata của cloud), kể cả khi bị chuyển hướng tới đó.
 - Tham số bị giới hạn độ dài; `--limit` và các tham số tương tự có trần (mặc định 100).
-- Mỗi lệnh tối đa 25 giây, tối đa 500 dòng, giới hạn 40 lượt mỗi phút cho một địa chỉ IP.
+- Mỗi lệnh tối đa 25 giây, tối đa 500 dòng, giới hạn 40 lượt mỗi phút cho một địa chỉ IP. `rss find`
+  tính 5 lượt, vì mỗi lần tìm gửi tới 14 yêu cầu tới website (`runCost` trong `policy.mjs`).
 - Kết quả thành công được CDN của Vercel lưu đệm 60 giây.
 
 ## Biến môi trường tùy chọn

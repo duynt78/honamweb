@@ -62,34 +62,40 @@ async function boot() {
     const changed = path !== currentPath;
     currentPath = path;
 
+    /** Put a new view in place: top of the page, focus on it for keyboard and screen-reader users. */
+    const show = (view) => {
+      if (!changed && view.isConnected) return;
+      clear(main).append(view);
+      window.scrollTo(0, 0);
+      main.focus({ preventScroll: true });
+    };
+
     if (path === '/' || path === '') {
       markNav('run');
-      if (changed) clear(main).append(runner.el);
+      show(runner.el);
       runner.show(params);
     } else if (path === '/danh-muc') {
       markNav('catalog');
-      if (changed) clear(main).append(catalog.el);
+      show(catalog.el);
       catalog.show(params);
     } else if (path.startsWith('/site/')) {
       markNav('catalog');
       let id = path.slice('/site/'.length);
       try { id = decodeURIComponent(id); } catch { /* keep the raw text */ }
-      clear(main).append(renderSite(index, id, params));
+      show(renderSite(index, id, params));
       document.title = `${id} – honamweb`;
     } else if (path === '/tren-may') {
       markNav('local');
-      clear(main).append(renderLocal(index));
+      show(renderLocal(index));
     } else if (path === '/gioi-thieu') {
       markNav('about');
-      clear(main).append(renderAbout(index));
+      show(renderAbout(index));
+      // `?muc=<id>` opens the page at one of its sections.
+      const section = params.get('muc') ? document.getElementById(params.get('muc')) : null;
+      section?.scrollIntoView({ block: 'start' });
     } else {
       markNav('');
-      clear(main).append(renderNotFound());
-    }
-    if (changed) {
-      window.scrollTo(0, 0);
-      // Move focus to the new view for keyboard and screen-reader users, without scrolling.
-      main.focus({ preventScroll: true });
+      show(renderNotFound());
     }
   }
 

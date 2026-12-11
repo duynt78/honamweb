@@ -20,7 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { installNetGuard } from './net-guard.mjs';
-import { PolicyError, screenArgs, webRunState } from './policy.mjs';
+import { PolicyError, runCost, screenArgs, webRunState } from './policy.mjs';
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -122,7 +122,7 @@ export function createHandler(options = {}) {
   }
 
   /** @returns {{ ok: true } | { ok: false, retryAfter: number }} */
-  function takeRateToken(ip) {
+  function takeRateToken(ip, cost = 1) {
     const t = now();
     if (rateBuckets.size > 5000) {
       for (const [key, bucket] of rateBuckets) if (bucket.resetAt <= t) rateBuckets.delete(key);
@@ -132,10 +132,10 @@ export function createHandler(options = {}) {
       bucket = { count: 0, resetAt: t + RATE_WINDOW_MS };
       rateBuckets.set(ip, bucket);
     }
-    bucket.count++;
-    if (bucket.count > RATE_MAX_PER_WINDOW) {
+    if (bucket.count + cost > RATE_MAX_PER_WINDOW) {
       return { ok: false, retryAfter: Math.max(1, Math.ceil((bucket.resetAt - t) / 1000)) };
     }
+    bucket.count += cost;
     return { ok: true };
   }
 
@@ -207,7 +207,7 @@ export function createHandler(options = {}) {
       }
 
       const ip = clientIp(req);
-      const rate = takeRateToken(ip);
+      const rate = takeRateToken(ip, runCost(entry));
       if (!rate.ok) {
         res.setHeader('retry-after', String(rate.retryAfter));
         throw new PolicyError('RATE_LIMITED', 'Bạn chạy lệnh quá nhanh.', `Thử lại sau ${rate.retryAfter} giây.`, 429);
