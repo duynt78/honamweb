@@ -13,6 +13,7 @@ web/
 ├── scripts/
 │   ├── build.mjs        build tất cả vào .vercel/output
 │   ├── verify-bundle.mjs kiểm tra function sau khi đóng gói
+│   ├── vercel-standalone.sh  build cho project Vercel chưa nối Git
 │   ├── dev.mjs          xem thử trên máy
 │   └── lib/             tạo danh mục, đóng gói function
 ├── tests/           test (node:test), không cần mạng
@@ -88,6 +89,27 @@ thì build hỏng, thay vì để người dùng gặp lỗi.
 
 Nếu bước build tài liệu (VitePress) lỗi, build vẫn tiếp tục và giao diện trỏ sang tài liệu chính thức
 tại opencli.info.
+
+### Project chưa nối Git
+
+Vercel chỉ tự build khi GitHub App của Vercel được cấp quyền vào kho này. Khi chưa có quyền đó,
+project được triển khai từ một nguồn chỉ gồm một tệp `vercel.json`:
+
+```json
+{
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "rm -rf src && git clone --depth 1 https://github.com/duynt78/honamweb.git src && bash src/web/scripts/vercel-standalone.sh"
+}
+```
+
+Lệnh build clone kho công khai này, `vercel-standalone.sh` chạy `npm ci` và `build.mjs` trong bản
+clone rồi chuyển kết quả về `.vercel/output` của bản triển khai. Vì luôn clone `main`, nút
+**Redeploy** trong Vercel sẽ build lại từ commit mới nhất.
+
+Để chuyển sang tự động: Vercel → project → Settings → Git → Connect Git Repository, chọn
+`duynt78/honamweb` (Vercel sẽ hỏi cấp quyền vào kho). Từ lần push kế tiếp, Vercel build thẳng từ kho
+theo `vercel.json` ở thư mục gốc và không cần `vercel-standalone.sh` nữa.
 
 ## Cập nhật theo OpenCLI gốc
 

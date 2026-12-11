@@ -36,9 +36,14 @@ node --test "web/tests/*.test.mjs"      # chạy test của phần web
 
 ## Triển khai
 
-Project Vercel `honamweb` nối với nhánh `main` của kho này. Mỗi lần push, Vercel chạy
-`node web/scripts/build.mjs` (khai báo trong `vercel.json`) rồi phát hành bản mới. Không cần biến
-môi trường nào.
+Project Vercel `honamweb` build từ nhánh `main` của kho này bằng `node web/scripts/build.mjs`
+(khai báo trong `vercel.json`). Không cần biến môi trường nào.
+
+- **Đã nối Git** (Vercel → project → Settings → Git): mỗi lần push lên `main`, Vercel tự build và
+  phát hành bản mới.
+- **Chưa nối Git**: project chạy ở chế độ tự clone. Lệnh build của nó clone kho công khai này rồi gọi
+  `web/scripts/vercel-standalone.sh`. Sau khi push, bấm **Redeploy** trong Vercel để lấy commit mới
+  nhất. Chi tiết trong [`web/README.md`](web/README.md#build-trên-vercel).
 
 ## Khác gì so với OpenCLI gốc
 
